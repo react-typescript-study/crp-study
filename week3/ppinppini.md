@@ -186,7 +186,6 @@ document.addEventListener("visibilitychange", () => {
 
 ## 참고 자료
 
-- [Notion CRP — Section 3 캡처](https://app.notion.com/p/CRP-41afa38ec9168026b81acb947d5033df)
 - [MDN: DOMContentLoaded](https://developer.mozilla.org/en-US/docs/Web/API/Document/DOMContentLoaded_event)
 - [MDN: sendBeacon](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/sendBeacon)
 - [MDN: preload](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preload)

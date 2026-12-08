@@ -268,3 +268,190 @@
 변형 클래스는 기본 클래스와 함께 쓴다. `class="plan plan--pro"`에서 `plan`은 공통 카드 스타일을 적용하고, `plan--pro`는 Pro의 강조 스타일을 추가한다.
 
 `__`는 요소가 어느 블록에 속하는지를 나타낸다. 가격을 카드 안에서 다른 요소로 한 번 더 감싸도 `plan__price`라는 이름은 그대로 쓸 수 있다.
+
+# Mission 3
+
+## 원본에서 확인한 점
+
+**CLS (HUD)** · AS-IS **0.311** → TO-BE **0.000**
+
+| 원인 | 원본에서 일어난 일 | 개선 방법 |
+| --- | --- | --- |
+| 이미지 | 800ms 뒤 비어 있던 `#image-mount`에 이미지를 추가하고, 2,300ms 뒤 높이를 1,200px로 바꾼다. | 첫 렌더링부터 컨테이너에 `aspect-ratio: 2 / 1`을 적용한다. 이미지가 생성되기 전에도 컨테이너 너비에 맞춰 높이가 확보된다. 처음부터 `<img>`가 있다면 `width`와 `height` 속성으로도 비율을 예약할 수 있다. 여기서는 빈 컨테이너 자체를 스켈레톤으로 쓰고, 로드한 이미지를 같은 영역에 채운다. |
+| 광고·공지 | 1,500ms 타이머가 실행되면 상단 광고가 들어온다. 2,600ms 타이머에서는 `card1.parentNode.insertBefore(notice, card1)`가 공지를 같은 부모 아래의 `#card1` 바로 앞에 넣는다. 공간을 미리 확보하지 않은 상태에서 공지가 문서 흐름에 추가되면 카드와 그 아래 콘텐츠가 밀린다. | 광고와 공지 영역을 처음부터 배치하고 정해진 높이 안에서 내용만 채운다. |
+| 배너 | 2초 뒤 JS가 `.move`를 붙인다. 기본 `left`가 `auto`라서 `260px`로 바뀔 때 이 코드의 `left` 전환은 보간되지 않는다. | 기본 상태에 `transition: transform 400ms ease`를 두고 `.move`에서 `translateX()`를 적용한다. 2초 뒤 시각적 위치만 바뀐다. |
+| 웹폰트 | 시스템 폰트 목록만 있고 `@font-face`나 외부 폰트 CSS가 없어 웹폰트 교체가 재현되지 않는다. | `<link rel="stylesheet">`로 폰트 파일 주소와 `@font-face`가 담긴 Google Fonts CSS를 가져오고, `body`의 `font-family`로 사용할 글꼴과 대체 순서를 지정한다. 브라우저는 텍스트에 필요한 폰트 파일을 요청한다. `display=swap`으로 폰트가 도착할 때까지 대체 글꼴을 보여준다. 줄 높이를 지정해 한 줄의 높이를 유지하되, 글자 폭에 따라 줄바꿈은 달라질 수 있다. `prefetch`는 이후 탐색에 쓸 리소스를 미리 받아 두는 힌트다. |
+
+## 개선 코드
+
+```html
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CLS 미션 - 개선</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&amp;display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: "Noto Sans KR", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        line-height: 24px;
+      }
+
+      h1 {
+        line-height: 1.5;
+      }
+
+      .hud {
+        position: fixed;
+        z-index: 9999;
+        top: 12px;
+        right: 12px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: #111;
+        color: #fff;
+        font: 14px / 1.5 system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hero {
+        position: relative;
+        display: grid;
+        place-items: center;
+        aspect-ratio: 2 / 1;
+        background: #e9ecef;
+      }
+
+      .hero > img {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .slot {
+        box-sizing: border-box;
+        display: grid;
+        place-items: center;
+        padding: 12px;
+        text-align: center;
+        background: #e9ecef;
+      }
+
+      #ad {
+        height: 120px;
+        font-weight: 700;
+      }
+
+      #ad[data-loaded] {
+        background: #ffe066;
+      }
+
+      #notice {
+        height: 72px;
+      }
+
+      .card {
+        margin-top: 16px;
+        padding: 12px;
+        border-radius: 8px;
+        background: #f3f3f3;
+      }
+
+      .banner {
+        display: grid;
+        place-items: center;
+        width: 120px;
+        height: 40px;
+        margin-top: 24px;
+        background: #ff6b6b;
+        color: #fff;
+        transform: translateX(0);
+        transition: transform 400ms ease;
+      }
+
+      .banner.move {
+        transform: translateX(clamp(0px, calc(100vw - 184px), 260px));
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hud">CLS: <span id="cls">0.000</span></div>
+    <div class="slot" id="ad"></div>
+    <div class="hero" id="image-mount" aria-busy="true"></div>
+
+    <h1>레이아웃 시프트 개선</h1>
+    <p>늦게 로딩되는 콘텐츠의 공간을 미리 확보한다.</p>
+    <div class="slot" id="notice"></div>
+    <div class="card" id="card1">이미지가 로딩되어도 카드 위치는 그대로다.</div>
+    <div class="banner" id="banner">BUY</div>
+
+    <script>
+      // CLS HUD
+      (function measureCLS() {
+        let clsValue = 0;
+        const clsEl = document.getElementById("cls");
+        if ("PerformanceObserver" in window) {
+          const po = new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (!entry.hadRecentInput) {
+                clsValue += entry.value;
+                clsEl.textContent = clsValue.toFixed(3);
+              }
+            }
+          });
+          try {
+            po.observe({ type: "layout-shift", buffered: true });
+          } catch (e) {
+            console.warn("layout-shift 관찰 불가:", e);
+          }
+        }
+      })();
+
+      setTimeout(() => {
+        const mount = document.getElementById("image-mount");
+        const image = new Image();
+        image.alt = "산과 호수가 보이는 풍경";
+        image.onload = () => {
+          mount.replaceChildren(image);
+          mount.setAttribute("aria-busy", "false");
+        };
+        image.onerror = () => {
+          mount.textContent = "이미지를 불러오지 못했습니다.";
+          mount.setAttribute("aria-busy", "false");
+        };
+        image.src =
+          "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Fronalpstock_big.jpg/1280px-Fronalpstock_big.jpg";
+      }, 800);
+
+      setTimeout(() => {
+        const ad = document.getElementById("ad");
+        ad.textContent = "광고 영역";
+        ad.dataset.loaded = "";
+      }, 1500);
+
+      setTimeout(() => {
+        document.getElementById("banner").classList.add("move");
+      }, 2000);
+
+      setTimeout(() => {
+        document.getElementById("notice").textContent = "공지: 상품 배송 안내";
+      }, 2600);
+    </script>
+  </body>
+</html>
+```
+
+## DevTools에서 확인하는 방법
+
+1. **폰트 요청**은 Network에서 확인한다. `Disable cache`를 켜고 느린 네트워크로 설정한 뒤 새로고침한다. Google Fonts CSS는 **CSS** 필터에서, 실제 폰트 파일은 **Font** 필터에서 확인한다. 요청의 **Timing**과 워터폴을 보면 폰트가 언제 도착했는지 알 수 있다.
+2. **실제로 그린 글꼴**은 Elements에서 제목을 선택하고 **Computed → Rendered Fonts**에서 확인한다. 폰트 요청을 차단했을 때와 허용했을 때를 비교하면 대체 글꼴에서 웹폰트로 바뀌는지 확인할 수 있다. 선언된 `font-family`에는 후보 목록이 표시된다. [Chrome의 Rendered Fonts](https://developer.chrome.com/blog/devtools-answers-what-font-is-that)
+3. **시프트 위치와 점수**는 Performance에서 확인한다. 두 HTML을 같은 뷰포트와 네트워크 설정에서 각각 새로고침하며 기록한다. 이미지와 폰트 로딩이 끝날 때까지 페이지와 상호작용하지 않고 기다린다. **Layout shifts** 트랙에서 다이아몬드를 선택하고, 움직인 요소와 전후 위치, 개별 점수를 확인한다. HUD 값과 함께 Performance의 CLS가 **0.10 이하**인지 확인한다. [Chrome DevTools Performance](https://developer.chrome.com/docs/devtools/performance/reference#layout-shifts)

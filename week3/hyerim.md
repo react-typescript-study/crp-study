@@ -1,136 +1,104 @@
-# Section 3. 브라우저 생명주기와 실전 렌더링 최적화 전략
-
-강의를 들으며 생긴 질문과 답변 중심으로 정리한 학습 노트다. 강의록은 참고 자료로 활용하고, 단순화된 설명은 보완했다.
-
-핵심은 **리소스 다운로드 시점, JavaScript 실행 시점, 화면 렌더링 시점이 서로 다르다**는 것이다.
+# 3주차. 브라우저 생명주기와 실전 렌더링 최적화 전략
 
 ## 브라우저 생명주기
 
-### Q. DOMContentLoaded / load / beforeunload / unload는 요즘에도 직접 사용하나? 프레임워크나 브라우저가 처리해주나?
+### 브라우저 생명주기 이벤트란?
 
-여전히 사용하는 브라우저 이벤트다. 다만 React·Vue에서는 컴포넌트의 생성·제거 시점에 작업하는 일이 많아서 문서 전체의 이벤트를 직접 다룰 일이 상대적으로 적다.
+HTML 파싱, 리소스 로딩, 페이지 이탈 등 문서 상태가 바뀔 때 브라우저가 발생시키는 이벤트다.
 
-**문서의 생명주기와 컴포넌트의 생명주기는 별개다.** SPA에서 같은 문서를 유지한 채 화면을 전환하면 컴포넌트는 새로 만들어질 수 있지만, `DOMContentLoaded`가 다시 발생하지는 않는다.
-
-| 이벤트 | 의미 | 사용 예 |
+| 이벤트 | 발생 시점 | 사용 예 |
 | --- | --- | --- |
-| `DOMContentLoaded` | HTML 파싱과 지연 스크립트 실행 완료 | 일반 HTML 페이지의 DOM 초기화 |
-| `load` | 문서와 관련 리소스의 로딩 완료. 지연 로딩 리소스는 제외 | 리소스가 준비된 뒤 수행할 작업 |
-| `beforeunload` | 문서를 떠나기 전 경고할 기회 | 저장하지 않은 편집 내용이 있을 때 |
-| `unload` | 문서가 해제되는 과정의 과거 이벤트 | 새 코드에서는 사용을 피함 |
+| `DOMContentLoaded` | HTML 파싱과 지연 스크립트 실행이 끝났을 때 | DOM을 읽거나 초기화 |
+| `load` | 스타일시트, 스크립트, 이미지 등 리소스 로딩이 끝났을 때. 지연 로딩 리소스는 제외 | 이미지까지 준비된 뒤 실행할 작업 |
+| `beforeunload` | 현재 문서를 떠나기 직전 | 저장하지 않은 편집 내용이 있을 때 이탈 경고 |
+| `unload` | 문서가 해제될 때 쓰던 이벤트 | 예전 코드에서 종료 시점에 사용 |
 
-### Q. DOMContentLoaded는 이미지나 CSS 로딩 완료와 무관하게 발생하나?
+이 이벤트들을 처음 봐서 프레임워크나 라이브러리, 브라우저가 백그라운드에서 알아서 처리해 주는 줄 알았는데, 실제 코드에서 여전히 쓰이는 이벤트였다.
 
-이미지를 기다리지 않는다는 이해는 맞다. 다만 다음 조건을 함께 기억해야 한다.
+브라우저가 이벤트를 발생시키면, 개발자는 필요한 작업을 이벤트 핸들러로 등록해 실행한다. HTML 파싱이 끝난 뒤 DOM을 초기화할 때는 `DOMContentLoaded`, 저장하지 않은 변경이 있을 때 페이지 이탈을 경고하려면 `beforeunload`를 쓴다.
 
-- HTML 파싱이 끝나야 한다.
-- `defer` 스크립트와 기본 모듈 스크립트의 실행까지 완료되어야 한다.
-- 이미지와 `async` 스크립트의 로딩 완료는 기다리지 않는다.
-- CSS를 직접 기다리지는 않지만, 지연 스크립트가 CSS를 기다리면서 간접적으로 늦어질 수 있다.
+React나 Vue로 만든 SPA에서 `/products`에서 `/cart`로 이동하면, 라우터는 주소를 갱신하고 이미 열려 있는 문서에서 화면에 해당하는 DOM을 바꾼다. 브라우저가 HTML 문서를 다시 파싱하는 과정이 없어서 `DOMContentLoaded`는 다시 발생하지 않는다. 화면별 초기화는 컴포넌트가 마운트되거나 경로가 바뀌는 시점에 처리한다. `/cart`에서 새로고침하면 브라우저가 HTML 문서를 다시 불러와 파싱하므로 `DOMContentLoaded`가 다시 발생한다. [MDN History API](https://developer.mozilla.org/en-US/docs/Web/API/History_API/Working_with_the_History_API)
 
-따라서 **DOM 준비 완료가 곧 화면 표시 완료라는 뜻은 아니다.**
+### `DOMContentLoaded`와 CSS 로딩
 
-### Q. unload를 거의 안 쓰는 이유는 백그라운드에서 대신 처리해주기 때문인가?
+`DOMContentLoaded`는 HTML 파싱과 `defer` 및 기본 모듈 스크립트 실행이 끝난 뒤 발생한다. 이미지나 `async` 스크립트 로딩과는 독립적이다. 먼저 선언된 스타일시트 때문에 지연 스크립트 실행이 밀리면 이벤트도 늦어진다. [MDN DOMContentLoaded](https://developer.mozilla.org/en-US/docs/Web/API/Document/DOMContentLoaded_event)
 
-이벤트 발생 자체를 신뢰하기 어렵기 때문이다. 예를 들어 모바일에서 브라우저 앱을 강제 종료하면 종료 이벤트가 실행되지 않을 수 있다. Chrome도 기본적으로 `unload`가 발생하지 않도록 폐기했다.
+### `unload`를 잘 쓰지 않는 이유
 
-저장이나 로그 전송에는 `visibilitychange`에서 문서가 숨겨지는 시점을 활용할 수 있다. 소량의 로그 전송에는 `navigator.sendBeacon()`을 사용할 수 있다.
+강의에서는 `unload`를 예전에는 썼지만 요즘은 잘 쓰지 않는 이벤트로 소개했다. 예전에는 문서가 사라지기 직전을 편집 내용을 저장하고, 로그를 보내고, 리소스를 정리할 마지막 기회로 봤다. 모바일에서 백그라운드 탭이 종료되면 이 이벤트가 실행되지 않을 수 있고, Chrome에서도 기본적으로 발생하지 않는다. [Chrome의 unload 지원 중단](https://developer.chrome.com/blog/unload-deprecated-in-chrome)
 
-단, 다음을 주의한다.
+### `unload`에서 하던 작업은 언제 처리하나?
 
-- `sendBeacon()`을 `unload` 안에서 호출해도, `unload` 자체가 실행되지 않는 문제는 해결되지 않는다.
-- 문서가 숨겨졌다는 사실이 실제 이탈이나 세션 종료를 뜻하지는 않는다.
-- `sendBeacon()`도 서버 수신을 무조건 보장하는 API는 아니다.
-- `beforeunload`는 미저장 데이터가 있을 때처럼 필요한 경우에만 사용한다. 항상 발생하는 저장 트리거로 의존하지 않는다.
+- **편집 내용 저장**은 문서가 사라질 때 메모리에만 있던 변경을 잃지 않으려고 마지막에 한 번 저장했다. 지금은 입력이 바뀔 때 자동 저장하고, `visibilitychange`로 문서가 `hidden`이 될 때 남은 변경을 저장할 수 있다. `beforeunload`는 미저장 변경이 있을 때 이탈을 경고하는 데 쓴다. [Chrome의 unload 대안](https://developer.chrome.com/docs/web-platform/deprecating-unload#alternatives_to_unload_events)
+- **사용 로그 전송**은 페이지를 떠날 때까지의 체류 시간과 활동을 모아 한 번에 보내려고 했다. 지금은 `visibilitychange`에서 `hidden`을 확인한 뒤 `navigator.sendBeacon()`으로 소량의 로그를 전송 대기열에 넣을 수 있다. 탭 전환도 `hidden`을 일으키므로 이 신호만으로 세션 종료를 판단하기는 어렵다. [MDN sendBeacon](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/sendBeacon)
+- **리소스 정리**는 문서를 더 이상 쓰지 않는다고 보고, 앱에서 열어 둔 연결이나 구독을 해제하려고 했다. 지금은 페이지를 떠날 때 `pagehide`에서 정리하고, 뒤로 가기로 같은 문서가 복원되어 다시 필요하면 `pageshow`에서 준비할 수 있다. [Chrome의 unload 대안](https://developer.chrome.com/docs/web-platform/deprecating-unload#alternatives_to_unload_events)
 
-## CSS와 JavaScript 로딩 전략
+## CSS 적용과 JavaScript 실행 시점
 
-### Q. 스타일이 완전히 적용되기 전에는 렌더링할 수 없어서 CSS가 렌더링을 차단하는 건가?
+### 첫 화면과 나머지 CSS의 로딩 시점
 
-스타일 없는 화면을 그리는 것이 불가능한 것은 아니다. 먼저 그렸다가 CSS가 도착하면 화면이 갑자기 바뀔 수 있어서, 일반적인 렌더링 차단 스타일시트는 첫 렌더링을 지연시킨다.
+스타일을 받기 전에 화면을 그리면 CSS가 도착했을 때 레이아웃이나 색상이 바뀔 수 있다. 브라우저는 렌더링을 차단하는 스타일시트가 준비될 때까지 첫 화면 표시를 미룬다.
 
-최적화할 때는 첫 화면에 필요한 CSS를 먼저 준비하고, 나머지를 뒤로 미룬다.
+첫 화면에 필요한 스타일은 **Critical CSS**로 먼저 제공한다. 나머지 CSS도 일반적인 `<link rel="stylesheet">`로 `<head>`에 두면 브라우저가 발견하는 대로 요청한다. 현재 화면에 적용되는 스타일시트라면 브라우저는 그 파일이 준비될 때까지 첫 렌더링을 미룰 수 있다. [web.dev 나머지 CSS 지연 로딩](https://web.dev/articles/defer-non-critical-css)
 
-- **Critical CSS:** 첫 화면에 필요한 최소 스타일을 우선 제공한다.
-- **나머지 CSS:** 초기 화면에 필요하지 않다면 로딩·적용을 뒤로 미룰 수 있다.
+예를 들어 버튼을 처음 누르면 JavaScript가 `<head>`에 `<link rel="stylesheet" href="modal.css">`를 추가한다. `href`는 파일 주소이고, 이 예시에서 요청이 시작되는 시점은 `<link>`를 추가할 때다. 로드가 끝나면 모달을 연다. [MDN link 요소](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/link)
 
-모든 CSS를 무조건 지연시키면 첫 화면이 깨지거나 스타일 적용 후 레이아웃이 바뀔 수 있다.
+처음 받은 HTML에 있는 요소는 HTML을 파싱하면서 DOM에 들어간다. 나중에 도착한 CSS가 적용되면 브라우저는 영향을 받는 요소의 스타일을 다시 계산한다. 크기나 위치가 바뀌면 Layout(리플로우)이 필요하고, 색상만 바뀌면 Layout 없이 다시 그릴 수 있다. 모달 HTML 자체를 나중에 불러오거나 JavaScript로 요소를 만들면, 그 요소는 모달을 열 때 DOM에 추가된다. [MDN 브라우저 렌더링 과정](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work)
 
-### Q. async와 defer는 어떻게 다른가?
+### `async`와 `defer`의 차이
 
-일반적인 외부 classic script 기준으로 정리하면 다음과 같다.
+일반 외부 스크립트는 실행이 끝나야 HTML 파싱을 재개한다. `async`와 `defer`는 둘 다 HTML을 파싱하는 동안 스크립트 파일을 받을 수 있다.
 
-| 방식 | 다운로드 | 실행 시점 | 여러 스크립트의 실행 순서 |
-| --- | --- | --- | --- |
-| 일반 `<script src>` | 파서를 멈춘 상태에서 기다림 | 준비되면 실행하고 HTML 파싱 재개 | 문서 순서 |
-| `async` | HTML 파싱과 병행 | 다운로드가 끝나 실행 가능해지면 실행 | 보장하지 않음 |
-| `defer` | HTML 파싱과 병행 | HTML 파싱 완료 후, DCL 전에 실행 | 문서 순서 |
+```mermaid
+flowchart LR
+  Async["async"] --> AsyncFetch["HTML 파싱과 다운로드 병행"]
+  AsyncFetch --> AsyncRun["파일이 준비되면 실행"]
 
-**`async`의 “파서 차단 X”는 다운로드 중에는 차단하지 않는다는 의미다.** 실행은 메인 스레드를 사용하므로 실행 중에는 HTML 파싱이 멈출 수 있다.
-
-`defer`도 무거운 코드를 실행하면 메인 스레드를 오래 차지한다. 실행 시점을 바꾼다고 실행 비용이 사라지는 것은 아니다.
-
-## Resource hints와 Speculative Parsing
-
-### Q. preload / prefetch / preconnect는 언제 사용하고, 무엇을 개선하나?
-
-세 기능은 미리 준비하는 대상이 다르다.
-
-| 기능 | 미리 준비하는 것 | 사용하는 조건 | 기대 효과 |
-| --- | --- | --- | --- |
-| `preload` | 특정 파일 다운로드 | 현재 페이지에 꼭 필요하지만 늦게 발견되는 리소스 | 중요 이미지·폰트 등의 요청을 앞당김 |
-| `prefetch` | 향후 사용할 파일 | 다음 페이지 등에서 사용할 가능성이 높음 | 이후 탐색 시 대기 감소 |
-| `preconnect` | 특정 출처와의 연결 | 곧 요청할 중요한 외부 서버가 있음 | 연결 준비 대기 감소 |
-
-`preload`는 파일을 미리 받아오는 기능이다. 그것만으로 JavaScript를 실행하거나 CSS를 적용하지는 않는다.
-
-성과는 고정 수치로 외우기 어렵다. 중요 리소스 요청을 앞당기면 FCP·LCP 등이 개선될 수 있지만, 이미 일찍 발견되는 리소스에는 효과가 작을 수 있다. 너무 많은 리소스를 미리 요청하면 중요한 요청과 경합할 수 있다.
-
-### Q. 세 가지 모두 반드시 head 내부에 배치해야 하나?
-
-**일찍 발견되어야 효과가 있으므로 보통 `head`에 둔다**고 기억하는 편이 정확하다. HTTP `Link` 응답 헤더로 전달하는 방법도 있다.
-
-### Q. preconnect의 연결 준비에는 외부 API 서버도 포함되나?
-
-포함된다. 곧 요청할 외부 API 서버에도 사용할 수 있다.
-
-```html
-<link rel="preconnect" href="https://api.example.com" crossorigin>
+  Defer["defer"] --> DeferFetch["HTML 파싱과 다운로드 병행"]
+  DeferFetch --> DeferRun["파싱이 끝난 뒤 문서 순서대로 실행"]
+  DeferRun --> DCL["DOMContentLoaded"]
 ```
 
-다만 **API 요청 자체를 보내거나 응답 데이터를 미리 받지는 않는다.** 인증, 서버 처리, CORS preflight도 별개다.
+`async`는 실행 순서를 보장하지 않는다. HTML 파싱 중에 실행이 시작되면 실행이 끝날 때까지 파싱이 멈춘다. DOM을 읽거나 다른 스크립트보다 뒤에 실행해야 하는 코드는 `defer`를 사용할 수 있다.
 
-DNS 조회 → TCP 연결 → TLS 핸드셰이크는 HTTPS 연결 준비를 설명하는 대표적인 흐름이다. 실제 연결 절차는 사용하는 프로토콜에 따라 달라진다.
+[MDN script 요소](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script)
 
-### Q. Speculative Parsing은 무엇인가?
+## Resource Hints와 Speculative Parsing
 
-메인 HTML 파서가 멈춰 있는 동안에도 뒤쪽 HTML에서 리소스를 미리 발견하고 요청하는 최적화다. 이 역할을 하는 기능을 preload scanner라고도 부른다.
+### `preload`, `prefetch`, `preconnect`의 차이
+
+| 기능 | 미리 준비하는 것 | 사용 예 |
+| --- | --- | --- |
+| `preload` | 현재 페이지에서 곧 필요한 파일 | CSS를 읽어야 주소를 알 수 있는 첫 화면의 폰트 |
+| `prefetch` | 이후 탐색에서 쓸 가능성이 높은 파일 | 다음 페이지의 리소스 |
+| `preconnect` | 외부 출처와 연결 | 곧 요청할 외부 API 서버나 CDN |
+
+브라우저가 일찍 발견할수록 효과가 있어 보통 `head`에 둔다. HTTP `Link` 응답 헤더로도 전달할 수 있다. 너무 많은 파일을 미리 요청하면 중요한 요청과 네트워크 대역폭을 나눠 쓰게 된다.
+
+### 외부 API 서버에 `preconnect` 걸기
+
+```html
+<link rel="preconnect" href="https://api.example.com" crossorigin />
+```
+
+외부 API를 곧 호출할 예정이라면 브라우저가 연결을 먼저 준비할 수 있다. HTTPS에서는 프로토콜에 따라 DNS 조회, 연결 설정, TLS 협상 등이 포함된다. 실제 API 요청은 이후에 별도로 보낸다.
+
+### Speculative Parsing이란?
+
+HTML 파서가 스크립트를 기다리는 동안 preload scanner가 뒤쪽 HTML에서 리소스 주소를 찾아 요청을 먼저 시작할 수 있다.
 
 ```html
 <script src="/slow.js"></script>
 <img src="/hero.webp" alt="대표 이미지" />
 ```
 
-메인 파서는 첫 스크립트 때문에 멈출 수 있지만, preload scanner는 뒤쪽 이미지 주소를 발견해 다운로드를 먼저 시작할 수 있다.
+이 예시에서는 메인 파서가 `slow.js`에서 멈춰 있어도 preload scanner가 `hero.webp`를 먼저 요청할 수 있다. `<img>`가 DOM에 추가되는 시점은 스크립트 실행이 끝나고 메인 파서가 다시 움직인 뒤다. JavaScript가 실행된 뒤에야 알 수 있는 주소는 이 방식으로 발견하기 어렵다.
 
-- 미리 하는 일: 리소스 발견과 요청.
-- 뒤쪽 DOM을 완성하거나 JavaScript를 먼저 실행하는 것은 아니다.
-- JavaScript 실행 결과로만 알 수 있는 이미지 주소 등은 미리 발견하지 못할 수 있다.
+## Lazy Loading
 
-구현이 항상 별도 스레드라고 외우기보다, **메인 파서가 막혀도 리소스 발견을 앞당긴다**는 역할을 기억한다.
+### 이미지와 JavaScript의 Lazy Loading
 
-## 이미지·JavaScript·웹폰트 Lazy Loading
-
-### Q. Lazy loading은 이미 파싱한 JavaScript의 실행만 늦추는 건가?
-
-대상과 구현에 따라 다르다. 일반적으로는 **필요한 리소스의 다운로드부터 늦추는 전략**이다.
-
-| 대상·방식 | 늦추는 작업 |
-| --- | --- |
-| 이미지 `loading="lazy"` | 화면에 가까워질 때까지 이미지 요청 지연 |
-| iframe `loading="lazy"` | 화면에 가까워질 때까지 iframe 문서 로딩 지연 |
-| JavaScript `import()` | 호출 시 모듈을 불러오고 평가. 캐시 등에 따라 다운로드는 생략될 수 있음 |
-| 이미 받은 코드의 함수 호출 지연 | 코드 실행 시점만 지연 |
+필요한 시점까지 리소스 로딩을 미루는 방식이다. 이미지나 iframe에 `loading="lazy"`를 지정하면 뷰포트에 가까워졌을 때 로딩한다. JavaScript는 `import()`를 호출할 때 모듈을 불러와 실행할 수 있다.
 
 ```js
 button.addEventListener("click", async () => {
@@ -139,49 +107,29 @@ button.addEventListener("click", async () => {
 });
 ```
 
-이 예시는 클릭했을 때 에디터 모듈을 불러오는 방식이다. 처음부터 모든 코드를 받아두고 실행만 미루는 것과 다르다.
+이 예시에서는 사용자가 버튼을 눌렀을 때 에디터를 불러온다. `defer`는 HTML 파싱 중에 파일을 받으면서 실행만 파싱 뒤로 미룬다.
 
-**`defer`는 다운로드를 바로 시작하므로 이러한 의미의 lazy loading과 다르다.**
+### 웹폰트는 언제 `preload`하나?
 
-### Q. 웹폰트를 lazy load한다면서 왜 preload를 사용하나?
-
-폰트 로딩의 기본 특성과, 중요한 폰트의 로딩을 앞당기는 최적화 전략을 함께 설명해서 헷갈린 것이다.
-
-웹폰트는 `@font-face` 선언만 있다고 무조건 즉시 다운로드되지 않는다. 해당 폰트가 실제로 필요한지 판단한 뒤 요청되므로, 첫 화면의 중요한 폰트까지 늦게 발견될 수 있다.
-
-- **첫 화면에 꼭 필요한 폰트:** `preload`로 요청을 앞당긴다.
-- **나중에 필요한 폰트:** 기본적인 필요 시 로딩 동작을 활용한다.
-- **`font-display: swap`:** 폰트가 준비되기 전에는 대체 폰트로 표시하고, 준비되면 교체한다.
+브라우저는 `@font-face`를 읽고 해당 글꼴이 실제로 필요해졌을 때 폰트 파일을 요청한다. 첫 화면에 중요한 폰트라면 `preload`로 파일 요청을 앞당길 수 있다.
 
 ```html
-<link
-  rel="preload"
-  href="/fonts/main.woff2"
-  as="font"
-  type="font/woff2"
-  crossorigin
-/>
+<link rel="preload" href="/fonts/main.woff2" as="font" type="font/woff2" crossorigin />
 ```
 
-즉, **폰트 preload는 중요한 폰트의 지연 로딩을 앞당기는 전략**이다. `font-display`는 다운로드 시점보다 로딩 중 텍스트를 어떻게 보여줄지에 관한 설정이다.
+`font-display: swap`을 쓰면 로딩 중에는 대체 폰트로 표시하고, 파일이 도착하면 웹폰트로 바꾼다. 2주차에서 본 것처럼 두 폰트의 글자 폭이 다르면 교체할 때 줄바꿈이 바뀌어 Layout Shift가 생길 수 있다.
 
-`swap`을 사용해도 폰트 교체로 글자 폭이나 줄바꿈이 달라지면 Layout Shift가 생길 수 있다.
+## Virtual List
 
-## Virtual List — 비어 있던 메모 보충
+### 화면에 보이는 항목만 렌더링하기
 
-### Q. Virtual list는 무엇을 최적화하나?
+데이터가 10,000개여도 화면에 10개가 보이고 위아래에 각각 5개를 더 그리면, DOM에는 약 20개만 유지하면 된다. 전체 목록의 높이는 확보해 스크롤바를 유지하고, 스크롤 위치에 따라 그리는 항목을 바꾼다. DOM에 올라오는 행이 줄어들면 스타일 계산, Layout, Paint 부담도 줄어든다.
 
-전체 데이터 중 **화면에 보이는 범위와 약간의 여유분만 DOM으로 유지**해 렌더링 부담을 줄인다.
+### 무한 스크롤과 Virtual List의 차이
 
-데이터가 10,000개라도 화면에 10개가 보이고 위아래로 5개씩 여유분을 둔다면 대략 20개 안팎의 행만 렌더링한다. 전체 높이는 확보해 스크롤바를 유지하고, 스크롤 위치에 따라 렌더링할 행을 교체한다.
-
-주요 효과는 DOM 메모리와 스타일 계산·레이아웃·페인트 부담 감소다. 데이터를 모두 메모리에 보관하는지, 일부만 가져오는지는 별도로 결정한다.
-
-### Q. 무한 스크롤과는 어떻게 다른가?
-
-| 기법 | 해결하는 문제 |
+| 기법 | 하는 일 |
 | --- | --- |
-| 무한 스크롤 | 다음 데이터를 언제 가져올 것인가 |
-| Virtual list | 현재 DOM에 몇 개의 항목을 유지할 것인가 |
+| 무한 스크롤 | 목록 끝에 가까워질 때 다음 데이터를 가져온다. |
+| Virtual List | 화면 근처의 항목만 DOM으로 유지한다. |
 
-무한 스크롤만 구현하면 스크롤할수록 DOM이 계속 늘어날 수 있다. 두 기법을 함께 사용하면 데이터를 점진적으로 가져오면서 DOM 개수도 제한할 수 있다.
+두 기법을 함께 쓰면 데이터를 조금씩 가져오면서 화면에 그리는 항목 수도 제한할 수 있다.

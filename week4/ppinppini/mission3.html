@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>미션 3 풀이 — 레이아웃 시프트 개선</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif; line-height: 1.5; color: #222; }
+      main { max-width: 900px; margin: auto; }
+      h1 { font-size: clamp(24px, 5vw, 32px); }
+      .hud { position: fixed; top: 12px; right: 12px; z-index: 10; padding: 10px 12px; border-radius: 8px; color: #fff; background: #111; font-variant-numeric: tabular-nums; }
+      /* 광고 내용이 늦게 도착해도 바깥 크기는 처음부터 동일하다. */
+      .ad-slot { height: 120px; margin-bottom: 24px; padding: 16px; display: grid; place-items: center; text-align: center; background: #fff6bf; border: 2px dashed #222; overflow: auto; }
+      /* 실제 이미지의 원본 비율과 관계없이 4:3 프레임을 유지한다. */
+      .hero-wrap { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: #e9e9e9; }
+      #hero { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+      #hero.ready { opacity: 1; }
+      .hero-status { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #444; }
+      .hero-status[hidden] { display: none; }
+      .card { margin-top: 16px; padding: 12px; background: #f3f3f3; border-radius: 8px; }
+      /* 공지도 새 노드를 앞에 삽입하지 않고 예약한 영역 안에서 갱신한다. */
+      .notice-slot { height: 96px; overflow: auto; }
+      .banner-box { position: relative; height: 60px; margin-top: 24px; }
+      .banner { width: 120px; height: 40px; display: grid; place-items: center; background: #354fc7; color: white; border-radius: 8px; transition: transform 400ms ease; }
+      .banner.move { transform: translateX(var(--travel, 0px)); }
+      @media (prefers-reduced-motion: reduce) { .banner { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="hud">CLS: <span id="cls">0.000</span></div>
+    <main>
+      <aside class="ad-slot" id="ad" aria-label="광고">광고 로딩 중…</aside>
+      <div class="hero-wrap" aria-busy="true">
+        <div class="hero-status" id="hero-status" role="status">이미지 로딩 중…</div>
+        <img id="hero" width="1200" height="900" alt="호수와 산이 펼쳐진 풍경" decoding="async" referrerpolicy="no-referrer" />
+      </div>
+      <h1>레이아웃 시프트 개선 페이지</h1>
+      <p>이미지·광고·공지의 공간을 미리 확보해 로딩 중에도 본문 위치를 유지합니다.</p>
+      <aside class="card notice-slot" id="notice" aria-label="공지" aria-live="polite">공지 로딩 중…</aside>
+      <div class="card" id="card1">이미지가 도착하거나 광고와 공지가 갱신되어도 이 문장은 밀리지 않습니다.</div>
+      <div class="banner-box"><div class="banner" id="banner">BUY</div></div>
+    </main>
+    <script>
+      // 실습용 CLS: 1초 미만 간격, 최대 5초 세션 중 가장 큰 점수.
+      // 실제 서비스의 페이지 생명주기까지 측정하려면 web-vitals를 사용한다.
+      const clsEl = document.getElementById("cls");
+      if (window.PerformanceObserver?.supportedEntryTypes.includes("layout-shift")) {
+        let first = 0, last = 0, session = 0, maximum = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (entry.hadRecentInput) continue;
+            if (session > 0 && entry.startTime - last < 1000 && entry.startTime - first < 5000) {
+              session += entry.value;
+            } else {
+              first = entry.startTime;
+              session = entry.value;
+            }
+            last = entry.startTime;
+            maximum = Math.max(maximum, session);
+            clsEl.textContent = maximum.toFixed(3);
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      } else {
+        clsEl.textContent = "측정 미지원";
+      }
+
+      const hero = document.getElementById("hero");
+      const status = document.getElementById("hero-status");
+      let settled = false;
+      const slowTimer = setTimeout(() => {
+        if (!settled) status.textContent = "이미지 로딩이 지연되고 있습니다…";
+      }, 5000);
+      hero.addEventListener("load", () => {
+        settled = true;
+        clearTimeout(slowTimer);
+        hero.classList.add("ready");
+        status.hidden = true;
+        hero.parentElement.setAttribute("aria-busy", "false");
+      });
+      hero.addEventListener("error", () => {
+        settled = true;
+        clearTimeout(slowTimer);
+        status.textContent = "이미지를 불러오지 못했습니다. 새로고침해 주세요.";
+        hero.parentElement.setAttribute("aria-busy", "false");
+      });
+      // 원본과 같은 지연 조건을 유지하되, 배치가 아닌 내용만 변경한다.
+      setTimeout(() => {
+        hero.src = "https://upload.wikimedia.org/wikipedia/commons/3/3f/Fronalpstock_big.jpg";
+      }, 800);
+      setTimeout(() => {
+        document.getElementById("ad").textContent = "광고 영역 — 예약된 공간에서 표시합니다.";
+      }, 1500);
+      const banner = document.getElementById("banner");
+      function updateTravel() {
+        const distance = Math.max(0, Math.min(260, banner.parentElement.clientWidth - banner.offsetWidth));
+        banner.style.setProperty("--travel", `${distance}px`);
+      }
+      updateTravel();
+      window.addEventListener("resize", updateTravel);
+      setTimeout(() => banner.classList.add("move"), 2000);
+      // 원본의 2300ms 이미지 높이 강제 변경은 제거한다.
+      setTimeout(() => {
+        document.getElementById("notice").textContent = "공지: 나중에 도착해도 예약된 영역 안에서 표시됩니다.";
+      }, 2600);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>예약 확인 & 영수증 (미션 5 풀이)</title>
+    <!-- 폰트 연결 준비와 텍스트 우선 표시 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="https://picsum.photos/seed/hotel11/1200/600" fetchpriority="high" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --panel: #fff;
+        --ink: #0f172a;
+        --muted: #6b7280;
+        --border: #e5e7eb;
+        --brand: #2563eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Inter", system-ui, sans-serif;
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header {
+        padding: 16px 20px;
+        background: #fff;
+        border-bottom: 1px solid var(--border);
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .hero {
+        display: flex;
+        gap: 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .hero img {
+        max-width: 100%;
+      } /* 아래 규칙에서 이미지 비율을 예약한다. */
+      .info {
+        flex: 1;
+      }
+      .muted {
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .btn {
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--brand);
+        color: #fff;
+        cursor: pointer;
+      }
+      .btn.outline {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid var(--border);
+      }
+      .receipt {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        margin-top: 16px;
+      }
+      .line {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #f0f2f5;
+      }
+      .thumbs {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 16px;
+      }
+      .thumbs img {
+        display: block;
+        width: 100%;
+      } /* 갤러리 진입 시 이미지 소스를 연결한다. */
+      /* 모달 */
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal .box {
+        background: #fff;
+        border-radius: 12px;
+        padding: 16px;
+        max-width: 90%;
+        width: 560px;
+      }
+      /* 반응형 배치 및 인쇄 전용 스타일 */
+
+      .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+      .hero img, .thumbs img { width: 100%; aspect-ratio: 2 / 1; height: auto; object-fit: cover; background: #e5e7eb; }
+      .info { min-width: 0; } .info h1 { margin-top: 0; }
+      .thumbs { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+      .modal { position: fixed; inset: 0; margin: auto; padding: 0; border: 0; border-radius: 12px; width: min(560px, 90vw); max-height: 85vh; background: white; }
+      .modal:not([open]) { display: none; } .modal[open] { display: block; }
+      .modal::backdrop { background: #0006; } .modal .box { width: 100%; max-width: none; }
+      iframe { border: 0; width: 100%; height: 320px; }
+      #status { min-height: 48px; padding: 12px 20px; }
+      button:disabled { opacity: .65; cursor: wait; }
+      button:focus-visible, input:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+      .share-link { width: 100%; }
+      @media(max-width: 700px) { .hero { grid-template-columns: 1fr; } }
+      @media print {
+        header, .hero > img, .actions, .thumbs, .modal, #status, #btn-toggle-items { display: none !important; }
+        body, .receipt { background: white; } .hero { display: block; border: 0; padding: 0; } main { max-width: none; padding: 0; }
+        .receipt { border: 0; break-inside: avoid; } .line strong { font-variant-numeric: tabular-nums; }
+        #items[hidden] { display: block; } @page { margin: 15mm; }
+      }
+    </style>
+
+    <!-- 초기 동기 대기 제거 -->
+
+  </head>
+  <body>
+    <header>🏨 예약 확인 & 영수증 (Optimized)</header>
+    <main>
+      <section class="hero">
+        <!-- LCP 후보: 크기 예약 및 높은 요청 우선순위 -->
+        <img src="https://picsum.photos/seed/hotel11/1200/600" width="1200" height="600" fetchpriority="high" decoding="async" alt="호텔 외관" />
+        <div class="info">
+          <h1>리버사이드 호텔</h1>
+          <p class="muted">
+            체크인 2025-09-03 · 체크아웃 2025-09-06 · 3박 · 디럭스 퀸 · 예약번호
+            <code id="code">RSV-8421</code>
+          </p>
+          <div class="actions">
+            <button class="btn" id="btn-print">인쇄 / PDF 저장</button>
+            <button class="btn outline" id="btn-invoice">
+              세부 영수증 보기
+            </button>
+            <button class="btn outline" id="btn-copy">예약번호 복사</button>
+            <button class="btn outline" id="btn-share">공유</button>
+            <button class="btn outline" id="btn-map">지도 보기</button>
+            <button class="btn outline" id="btn-calendar">캘린더 추가</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="receipt" id="receipt">
+        <h3>요금 내역</h3>
+        <div class="line">
+          <span>객실 요금(3박)</span><strong>₩420,000</strong>
+        </div>
+        <div class="line"><span>세금/봉사료</span><strong>₩42,000</strong></div>
+        <div class="line"><span>리조트 피</span><strong>₩18,000</strong></div>
+        <div class="line">
+          <span><strong>합계</strong></span
+          ><strong>₩480,000</strong>
+        </div>
+        <div style="margin-top: 10px">
+          <button class="btn outline" id="btn-toggle-items" aria-controls="items" aria-expanded="false">
+            세부 항목 토글
+          </button>
+        </div>
+        <div id="items" hidden>
+          <div class="line">
+            <span>룸서비스(1회)</span><strong>₩28,000</strong>
+          </div>
+          <div class="line"><span>미니바</span><strong>₩9,000</strong></div>
+        </div>
+      </section>
+
+      <section class="thumbs">
+        <!-- 썸네일: 크기 예약 및 뷰포트 진입 후 로드 -->
+        <img data-src="https://picsum.photos/seed/room21/800/400" data-srcset="https://picsum.photos/seed/room21/400/200 400w, https://picsum.photos/seed/room21/800/400 800w" sizes="(max-width: 600px) calc(100vw - 40px), 220px" width="800" height="400" loading="lazy" decoding="async" alt="객실1" />
+        <img data-src="https://picsum.photos/seed/room22/800/400" data-srcset="https://picsum.photos/seed/room22/400/200 400w, https://picsum.photos/seed/room22/800/400 800w" sizes="(max-width: 600px) calc(100vw - 40px), 220px" width="800" height="400" loading="lazy" decoding="async" alt="객실2" />
+        <img data-src="https://picsum.photos/seed/room23/800/400" data-srcset="https://picsum.photos/seed/room23/400/200 400w, https://picsum.photos/seed/room23/800/400 800w" sizes="(max-width: 600px) calc(100vw - 40px), 220px" width="800" height="400" loading="lazy" decoding="async" alt="객실3" />
+        <img data-src="https://picsum.photos/seed/room24/800/400" data-srcset="https://picsum.photos/seed/room24/400/200 400w, https://picsum.photos/seed/room24/800/400 800w" sizes="(max-width: 600px) calc(100vw - 40px), 220px" width="800" height="400" loading="lazy" decoding="async" alt="객실4" />
+      </section>
+    </main>
+
+    <!-- 모달: 지도/공유 공용 -->
+    <dialog class="modal" id="modal" aria-labelledby="modal-title">
+      <div class="box">
+        <h3 id="modal-title" style="margin: 0 0 8px">모달</h3>
+        <div id="modal-body">내용</div>
+        <div style="text-align: right; margin-top: 12px">
+          <button class="btn outline" id="modal-close">닫기</button>
+        </div>
+      </div>
+    </div>
+
+
+
+  <div id="status" role="status" aria-live="polite"></div>
+<script>
+const $ = s => document.querySelector(s);
+const modal = $('#modal'), body = $('#modal-body');
+const announce = text => $('#status').textContent = text;
+let opener;
+function openModal(title, content) {
+  opener = document.activeElement;
+  $('#modal-title').textContent = title;
+  body.replaceChildren(content);
+  modal.showModal();
+}
+$('#modal-close').addEventListener('click', () => modal.close());
+modal.addEventListener('close', () => { body.replaceChildren(); opener?.focus(); });
+modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
+// Keep Tab navigation inside the dialog; native dialog handles Escape.
+modal.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const controls=[...modal.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], iframe, [tabindex="0"]')];
+  const first=controls[0],last=controls.at(-1);
+  if (e.shiftKey && document.activeElement===first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement===last) { e.preventDefault(); first.focus(); }
+});
+const afterPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+const printButton = $('#btn-print');
+function resetPrint() { printButton.disabled=false; printButton.removeAttribute('aria-busy'); printButton.textContent='인쇄 / PDF 저장'; }
+window.addEventListener('afterprint', resetPrint);
+printButton.addEventListener('click', async () => {
+  printButton.disabled=true; printButton.setAttribute('aria-busy','true');
+  printButton.textContent='인쇄 준비 중…'; announce('인쇄 화면을 준비합니다.');
+  await afterPaint();
+  try { window.print(); } finally { resetPrint(); }
+});
+$('#btn-invoice').addEventListener('click', () => {
+  const details = $('#receipt').cloneNode(true);
+  details.removeAttribute('id');
+  details.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  details.querySelector('button').remove();
+  details.querySelector('[hidden]').hidden = false;
+  openModal('세부 영수증', details);
+});
+$('#btn-copy').addEventListener('click', async () => {
+  const btn = $('#btn-copy'); btn.disabled = true; announce('예약번호를 복사하는 중입니다.');
+  try { await navigator.clipboard.writeText($('#code').textContent.trim()); announce('예약번호가 복사되었습니다.'); }
+  catch { announce('복사 권한을 사용할 수 없습니다. 예약번호 RSV-8421을 직접 복사해 주세요.'); }
+  finally { btn.disabled = false; }
+});
+$('#btn-share').addEventListener('click', async () => {
+  if (navigator.share && location.protocol !== 'file:') {
+    const btn=$('#btn-share'); btn.disabled=true; announce('공유 화면을 여는 중입니다.');
+    try { await navigator.share({title:'예약 공유', text:'내 예약 정보', url:location.href}); announce('공유를 완료했습니다.'); }
+    catch(e) { announce(e.name === 'AbortError' ? '공유를 취소했습니다.' : '공유를 완료하지 못했습니다.'); }
+    finally { btn.disabled=false; }
+  } else {
+    const container = document.createElement('div');
+    const text = document.createElement('p');
+    text.textContent = location.protocol === 'file:' ? '로컬 파일 주소는 다른 기기에서 열리지 않습니다. 예약번호를 공유하세요.' : '아래 링크를 복사해 공유하세요.';
+    const input = document.createElement('input'); input.className = 'share-link'; input.readOnly = true;
+    input.setAttribute('aria-label', '공유할 내용');
+    input.value = location.protocol === 'file:' ? '리버사이드 호텔 · RSV-8421' : location.href;
+    container.append(text,input); openModal('예약 공유',container);
+  }
+});
+$('#btn-map').addEventListener('click', () => {
+  const container=document.createElement('div');
+  const status=document.createElement('p'); status.setAttribute('role','status'); status.textContent='지도를 불러오는 중입니다.';
+  const frame = document.createElement('iframe'); frame.title = '호텔 위치 지도';
+  frame.loading='lazy';
+  frame.addEventListener('load',()=>{status.textContent='지도가 표시되지 않으면 아래 링크를 이용하세요.';});
+  const link=document.createElement('a'); link.href='https://maps.google.com/maps?q=seoul'; link.target='_blank'; link.rel='noopener'; link.textContent='새 탭에서 지도 열기';
+  container.append(status,frame,link); openModal('호텔 위치',container);
+  frame.src = 'https://maps.google.com/maps?q=seoul&z=13&output=embed';
+});
+$('#btn-calendar').addEventListener('click', () => {
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CRP Study//Reservation//KO','BEGIN:VEVENT','UID:RSV-8421@crp-study.example','DTSTAMP:20250901T000000Z','SUMMARY:호텔 체크인','DTSTART;VALUE=DATE:20250903','DTEND;VALUE=DATE:20250906','DESCRIPTION:리버사이드 호텔 디럭스 퀸','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  const url = URL.createObjectURL(new Blob([ics], {type:'text/calendar;charset=utf-8'}));
+  const a=document.createElement('a'); a.href=url; a.download='reservation.ics'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000); announce('캘린더 파일을 생성했습니다.');
+});
+$('#btn-toggle-items').addEventListener('click', () => {
+  const items=$('#items'); items.hidden=!items.hidden;
+  $('#btn-toggle-items').setAttribute('aria-expanded',String(!items.hidden));
+  $('#btn-toggle-items').textContent=items.hidden?'세부 항목 펼치기':'세부 항목 접기';
+});
+
+// Native lazy loading can fetch nearby offscreen images early. Observe actual entry
+// for this gallery while retaining native lazy/async hints and reserved dimensions.
+const thumbnails=[...document.querySelectorAll('.thumbs img[data-src]')];
+const loadThumbnail=img=>{img.srcset=img.dataset.srcset;img.src=img.dataset.src;delete img.dataset.src;delete img.dataset.srcset;};
+if ('IntersectionObserver' in window) {
+  const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){loadThumbnail(entry.target);observer.unobserve(entry.target);}}});
+  thumbnails.forEach(img=>observer.observe(img));
+} else thumbnails.forEach(loadThumbnail);
+
+</script>
+</body>
+</html>
